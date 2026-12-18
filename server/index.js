@@ -55,8 +55,8 @@ app.use((err, req, res, next) => {
 
 async function start() {
   await mongoose.connect(config.mongoUri);
-  app.listen(config.port, "127.0.0.1", () => {
-    console.log(`Server running at http://127.0.0.1:${config.port}`);
+  app.listen(config.port, config.host, () => {
+    console.log(`Server running at http://${config.host}:${config.port}`);
   });
 }
 

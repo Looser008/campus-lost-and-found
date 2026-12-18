@@ -1,9 +1,12 @@
 import path from "node:path";
 import fs from "node:fs";
 import crypto from "node:crypto";
+import { fileURLToPath } from "node:url";
 import multer from "multer";
 
-const uploadDir = path.resolve("uploads");
+// Keep uploads inside the server folder, no matter where the app is started from.
+const serverDir = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const uploadDir = path.join(serverDir, "uploads");
 fs.mkdirSync(uploadDir, { recursive: true });
 
 const storage = multer.diskStorage({

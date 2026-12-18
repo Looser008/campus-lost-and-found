@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: campus-lost-and-found
+    runtime: node
+    plan: free
+    buildCommand: npm install --prefix server && npm install --prefix client && npm run build --prefix client
+    startCommand: node server/index.js
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: MONGO_URI
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CAMPUS_DOMAIN
+        value: student.nimsuniversity.org
+      - key: ADMIN_EMAIL
+        sync: false

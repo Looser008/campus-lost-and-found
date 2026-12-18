@@ -1,0 +1,10 @@
+{
+  "name": "campus-lost-and-found",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Campus lost and found website: React frontend and Express backend.",
+  "scripts": {
+    "build": "npm install --prefix server && npm install --prefix client && npm run build --prefix client",
+    "start": "node server/index.js"
+  }
+}

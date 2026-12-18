@@ -6,6 +6,7 @@ import Report from "./pages/Report.jsx";
 import Login from "./pages/Login.jsx";
 import MyClaims from "./pages/MyClaims.jsx";
 import Admin from "./pages/Admin.jsx";
+import Messages from "./pages/Messages.jsx";
 import { useAuth } from "./AuthContext.jsx";
 
 function Protected({ children, adminOnly = false }) {
@@ -30,6 +31,14 @@ export default function App() {
             element={
               <Protected>
                 <Report />
+              </Protected>
+            }
+          />
+          <Route
+            path="/messages"
+            element={
+              <Protected>
+                <Messages />
               </Protected>
             }
           />

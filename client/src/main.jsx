@@ -5,6 +5,8 @@ import App from "./App.jsx";
 import { AuthProvider } from "./AuthContext.jsx";
 import "./styles.css";
 
+document.documentElement.dataset.theme = localStorage.getItem("lnf_theme") || "light";
+
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
     <BrowserRouter>

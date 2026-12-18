@@ -26,13 +26,22 @@ export default function Item() {
 
   useEffect(load, [load]);
 
-  if (loading) return <p className="muted">Loading item...</p>;
+  if (loading) {
+    return (
+      <div className="page-loading" role="status">
+        <span className="loader" aria-hidden="true" />
+        <span className="muted">Loading item...</span>
+      </div>
+    );
+  }
   if (error) return <p className="error">{error}</p>;
   if (!item) return null;
 
   const isReporter = user && (item.reporter?._id === user.id || item.reporter?._id === user._id);
   const canSeeClaims = user && (user.isAdmin || isReporter);
   const canClaim = user && !isReporter && item.kind === "found" && item.status === "open";
+  const canSight = user && !isReporter && item.kind === "lost" && item.status === "open";
+  const canSeeSightings = user && (user.isAdmin || isReporter) && item.kind === "lost";
 
   return (
     <div className="item-page">
@@ -40,9 +49,21 @@ export default function Item() {
         &larr; Back to all items
       </Link>
 
-      <div className="item-layout">
-        <div className="item-photo">
-          {item.photo ? <img src={item.photo} alt={item.title} /> : <div className="no-photo big">No photo</div>}
+      <div className="item-layout item-layout-rich">
+        <div className="item-photo item-photo-rich">
+          {item.photo ? (
+            <img src={item.photo} alt={item.title} />
+          ) : (
+            <div className="no-photo big">
+              <span className="no-photo-emoji" aria-hidden="true">
+                📦
+              </span>
+              No photo yet
+            </div>
+          )}
+          <span className={`tag tag-${item.kind}`}>
+            {item.kind === "lost" ? "Lost" : "Found"}
+          </span>
         </div>
 
         <div className="item-info">
@@ -55,30 +76,55 @@ export default function Item() {
           <h1>{item.title}</h1>
           <p className="description">{item.description}</p>
 
-          <dl className="meta">
+          <dl className="meta meta-rich">
             <div>
-              <dt>Category</dt>
+              <dt>
+                <span className="meta-ico" aria-hidden="true">
+                  🗂️
+                </span>
+                Category
+              </dt>
               <dd>{item.category}</dd>
             </div>
             <div>
-              <dt>Place</dt>
+              <dt>
+                <span className="meta-ico" aria-hidden="true">
+                  📍
+                </span>
+                Place
+              </dt>
               <dd>{item.place}</dd>
             </div>
             <div>
-              <dt>Date</dt>
+              <dt>
+                <span className="meta-ico" aria-hidden="true">
+                  📅
+                </span>
+                Date
+              </dt>
               <dd>{formatDate(item.date)}</dd>
             </div>
             <div>
-              <dt>Reported by</dt>
+              <dt>
+                <span className="meta-ico" aria-hidden="true">
+                  👤
+                </span>
+                Reported by
+              </dt>
               <dd>{item.reporter?.name || "Unknown"}</dd>
             </div>
           </dl>
 
           {item.kind === "found" && item.status === "open" && (
-            <div className="panel">
+            <div className="panel claim-panel">
               {!user && (
-                <p>
-                  <Link to="/login">Log in</Link> with your campus email to claim this item.
+                <p className="claim-note">
+                  <span className="claim-note-icon" aria-hidden="true">
+                    🔐
+                  </span>
+                  <span>
+                    <Link to="/login">Log in</Link> with your campus email to claim this item.
+                  </span>
                 </p>
               )}
               {user && isReporter && (
@@ -91,10 +137,30 @@ export default function Item() {
           {user?.isAdmin && item.status !== "open" && (
             <AdminStatusButton item={item} onDone={load} />
           )}
+
+          {canSight && (
+            <div className="panel claim-panel">
+              <SightingForm itemId={item._id} />
+            </div>
+          )}
+
+          {!user && item.kind === "lost" && item.status === "open" && (
+            <div className="panel claim-panel">
+              <p className="claim-note">
+                <span className="claim-note-icon" aria-hidden="true">
+                  🔐
+                </span>
+                <span>
+                  <Link to="/login">Log in</Link> if you think you found this item.
+                </span>
+              </p>
+            </div>
+          )}
         </div>
       </div>
 
       {canSeeClaims && <ClaimsList itemId={item._id} isAdmin={user.isAdmin} onChanged={load} />}
+      {canSeeSightings && <SightingsList itemId={item._id} canMessage={Boolean(isReporter)} />}
     </div>
   );
 }
@@ -126,12 +192,18 @@ function ClaimForm({ itemId, onDone }) {
   }
 
   if (done) {
-    return <p className="success">Claim sent. The admin will check it and contact you.</p>;
+    return (
+      <p className="success">
+        ✅ Claim sent. The admin will check it and contact you.
+      </p>
+    );
   }
 
   return (
-    <form onSubmit={submit}>
-      <h3>Claim this item</h3>
+    <form onSubmit={submit} className="claim-form">
+      <h3>
+        <span aria-hidden="true">🙋</span> Claim this item
+      </h3>
       <p className="muted small">
         The admin will not show this to others. Write a detail only the owner knows, like a
         scratch, a sticker, or what is inside.
@@ -144,20 +216,23 @@ function ClaimForm({ itemId, onDone }) {
         className="input"
         rows={3}
         required
+        placeholder="e.g. A small scratch on the left corner and a blue sticker inside."
         value={proofText}
         onChange={(e) => setProofText(e.target.value)}
       />
-      <label className="label" htmlFor="proofPhoto">
-        Photo proof (optional)
+      <label className="mini-upload">
+        <span aria-hidden="true">📎</span>
+        {proofPhoto ? proofPhoto.name : "Add photo proof (optional)"}
+        <input
+          id="proofPhoto"
+          type="file"
+          accept="image/*"
+          className="sr-only"
+          onChange={(e) => setProofPhoto(e.target.files[0] || null)}
+        />
       </label>
-      <input
-        id="proofPhoto"
-        type="file"
-        accept="image/*"
-        onChange={(e) => setProofPhoto(e.target.files[0] || null)}
-      />
       {error && <p className="error">{error}</p>}
-      <button className="btn" disabled={busy}>
+      <button className="btn claim-submit" disabled={busy}>
         {busy ? "Sending..." : "Send claim"}
       </button>
     </form>
@@ -212,28 +287,146 @@ function ClaimsList({ itemId, isAdmin, onChanged }) {
 
   return (
     <section className="panel claims-panel">
-      <h2>Claim requests ({claims.length})</h2>
+      <h2>
+        <span aria-hidden="true">📨</span> Claim requests{" "}
+        <span className="count-pill">{claims.length}</span>
+      </h2>
       {claims.map((c) => (
-        <div className="claim" key={c._id}>
+        <div className="claim claim-card" key={c._id}>
           <div className="claim-head">
-            <strong>{c.claimant?.name}</strong>
-            <span className="muted small">{c.claimant?.email}</span>
+            <span className="avatar" aria-hidden="true">
+              {(c.claimant?.name || "?").charAt(0).toUpperCase()}
+            </span>
+            <div className="claim-who">
+              <strong>{c.claimant?.name}</strong>
+              <span className="muted small">{c.claimant?.email}</span>
+            </div>
             <Badge type={c.status}>{c.status}</Badge>
           </div>
-          <p>{c.proofText}</p>
+          <p className="claim-proof">{c.proofText}</p>
           {c.proofPhoto && (
             <a href={c.proofPhoto} target="_blank" rel="noreferrer">
               <img className="proof-photo" src={c.proofPhoto} alt="Proof" />
             </a>
           )}
-          {isAdmin && c.status === "pending" && (
+          <div className="claim-actions">
+            {isAdmin && c.status === "pending" && (
+              <>
+                <button className="btn btn-small" onClick={() => decide(c._id, "approved")}>
+                  ✓ Approve
+                </button>
+                <button className="btn btn-small btn-danger" onClick={() => decide(c._id, "rejected")}>
+                  ✕ Reject
+                </button>
+              </>
+            )}
+            {!isAdmin && (
+              <Link
+                to={`/messages?item=${itemId}&with=${c.claimant?._id}`}
+                className="btn btn-small btn-outline"
+              >
+                💬 Message
+              </Link>
+            )}
+          </div>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function SightingForm({ itemId }) {
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [done, setDone] = useState(false);
+
+  async function submit(e) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      await api(`/items/${itemId}/sightings`, { method: "POST", body: { message } });
+      setDone(true);
+      window.dispatchEvent(new Event("lnf:refresh"));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (done) {
+    return <p className="success">🙌 Thanks! The owner has been told. You can chat in Messages.</p>;
+  }
+
+  return (
+    <form onSubmit={submit} className="claim-form">
+      <h3>
+        <span aria-hidden="true">🔎</span> I think I found this
+      </h3>
+      <p className="muted small">
+        Tell the owner where you saw it or what you found. Only the owner and admin can see this.
+      </p>
+      <label className="label" htmlFor="sightingText">
+        Message to the owner
+      </label>
+      <textarea
+        id="sightingText"
+        className="input"
+        rows={3}
+        required
+        maxLength={500}
+        placeholder="e.g. I saw a black bag near the library gate this morning."
+        value={message}
+        onChange={(e) => setMessage(e.target.value)}
+      />
+      {error && <p className="error">{error}</p>}
+      <button className="btn claim-submit" disabled={busy}>
+        {busy ? "Sending..." : "Send to owner"}
+      </button>
+    </form>
+  );
+}
+
+function SightingsList({ itemId, canMessage }) {
+  const [sightings, setSightings] = useState([]);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    api(`/items/${itemId}/sightings`)
+      .then((data) => setSightings(data.sightings || []))
+      .catch((err) => setError(err.message));
+  }, [itemId]);
+
+  if (error || sightings.length === 0) return null;
+
+  return (
+    <section className="panel claims-panel">
+      <h2>
+        <span aria-hidden="true">🔎</span> &quot;I think I found this&quot; messages{" "}
+        <span className="count-pill">{sightings.length}</span>
+      </h2>
+      {sightings.map((s) => (
+        <div className="claim claim-card" key={s._id}>
+          <div className="claim-head">
+            <span className="avatar" aria-hidden="true">
+              {(s.finder?.name || "?").charAt(0).toUpperCase()}
+            </span>
+            <div className="claim-who">
+              <strong>{s.finder?.name || "Someone"}</strong>
+              <span className="muted small">{formatDate(s.createdAt)}</span>
+            </div>
+          </div>
+          <p className="claim-proof">{s.message}</p>
+          {canMessage && (
             <div className="claim-actions">
-              <button className="btn btn-small" onClick={() => decide(c._id, "approved")}>
-                Approve
-              </button>
-              <button className="btn btn-small btn-danger" onClick={() => decide(c._id, "rejected")}>
-                Reject
-              </button>
+              <Link
+                to={`/messages?item=${itemId}&with=${s.finder?._id}`}
+                className="btn btn-small btn-outline"
+              >
+                💬 Message
+              </Link>
             </div>
           )}
         </div>

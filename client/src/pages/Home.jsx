@@ -53,20 +53,46 @@ export default function Home() {
   return (
     <>
       <section className="hero">
-        <div>
-          <h1>Lost something on campus?</h1>
-          <p>Find what you lost. Report what you found. Get it back.</p>
+        <div className="hero-copy">
+          <span className="hero-badge">Campus Lost &amp; Found</span>
+          <h1>
+            Lost something on campus? <span className="hero-highlight">Let&apos;s get it back.</span>
+          </h1>
+          <p>
+            Find what you lost. Report what you found. Your campus community helps you get it
+            back safely.
+          </p>
+          <div className="hero-actions">
+            {user ? (
+              <Link to="/report" className="btn btn-light">
+                Report an item
+              </Link>
+            ) : (
+              <Link to="/login" className="btn btn-light">
+                Log in to report
+              </Link>
+            )}
+            <a href="#items" className="btn btn-hero-ghost">
+              Browse items
+            </a>
+          </div>
+          <div className="hero-perks">
+            <span>Campus email only</span>
+            <span>Proof checked by admin</span>
+            <span>Safe handover</span>
+          </div>
         </div>
-        {user ? (
-          <Link to="/report" className="btn">
-            Report an item
-          </Link>
-        ) : (
-          <Link to="/login" className="btn">
-            Log in to report
-          </Link>
-        )}
+        <div className="hero-art" aria-hidden="true">
+          <span className="hero-tile hero-tile-1">🎧</span>
+          <span className="hero-tile hero-tile-2">🎒</span>
+          <span className="hero-tile hero-tile-3">🔑</span>
+        </div>
       </section>
+
+      <div id="items" className="section-bar">
+        <h2>Browse items</h2>
+        {!loading && <span className="result-count">{items.length} item{items.length === 1 ? "" : "s"}</span>}
+      </div>
 
       <section className="filters">
         <div className="chips">

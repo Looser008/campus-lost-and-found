@@ -2,8 +2,10 @@ import express from "express";
 import mongoose from "mongoose";
 import Item, { CATEGORIES } from "../models/Item.js";
 import Claim from "../models/Claim.js";
+import Sighting from "../models/Sighting.js";
 import { requireAuth } from "../middleware/auth.js";
 import { uploadPhoto } from "../middleware/upload.js";
+import { notify } from "../utils/notify.js";
 
 const router = express.Router();
 
@@ -125,6 +127,79 @@ router.get("/:id/claims", requireAuth, async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: "Could not load claims." });
+  }
+});
+
+// "I think I found this" message for a lost item. Gets sent to the owner.
+router.post("/:id/sightings", requireAuth, async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(404).json({ message: "Item not found." });
+    }
+    const message = (req.body.message || "").trim();
+    if (!message) {
+      return res.status(400).json({ message: "Write where you saw the item." });
+    }
+    if (message.length > 500) {
+      return res.status(400).json({ message: "Message is too long. Keep it under 500 characters." });
+    }
+    const item = await Item.findById(req.params.id);
+    if (!item) return res.status(404).json({ message: "Item not found." });
+    if (item.kind !== "lost") {
+      return res.status(400).json({ message: "Sightings are only for lost items." });
+    }
+    if (item.status !== "open") {
+      return res.status(400).json({ message: "This item is no longer open." });
+    }
+    if (item.reporter.equals(req.user._id)) {
+      return res.status(400).json({ message: "You cannot send a sighting for your own item." });
+    }
+    const existing = await Sighting.findOne({ item: item._id, finder: req.user._id });
+    if (existing) {
+      return res.status(409).json({ message: "You already sent a sighting for this item." });
+    }
+
+    const sighting = await Sighting.create({
+      item: item._id,
+      finder: req.user._id,
+      message,
+    });
+
+    await notify(
+      item.reporter,
+      `${req.user.name} thinks they found "${item.title}". Tap to read the message.`,
+      `/items/${item._id}`
+    );
+
+    res.status(201).json({ sighting });
+  } catch (err) {
+    if (err?.code === 11000) {
+      return res.status(409).json({ message: "You already sent a sighting for this item." });
+    }
+    console.error(err);
+    res.status(500).json({ message: "Could not send the sighting. Try again." });
+  }
+});
+
+// Sightings for a lost item. Owner or admin only.
+router.get("/:id/sightings", requireAuth, async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(404).json({ message: "Item not found." });
+    }
+    const item = await Item.findById(req.params.id);
+    if (!item) return res.status(404).json({ message: "Item not found." });
+    const isReporter = item.reporter.equals(req.user._id);
+    if (!req.user.isAdmin && !isReporter) {
+      return res.status(403).json({ message: "Only the owner or admin can see sightings." });
+    }
+    const sightings = await Sighting.find({ item: item._id })
+      .populate("finder", "name")
+      .sort({ createdAt: -1 });
+    res.json({ sightings });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Could not load sightings." });
   }
 });
 

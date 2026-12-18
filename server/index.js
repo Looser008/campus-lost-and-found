@@ -9,6 +9,8 @@ import authRoutes from "./routes/auth.js";
 import itemRoutes from "./routes/items.js";
 import claimRoutes from "./routes/claims.js";
 import adminRoutes from "./routes/admin.js";
+import notificationRoutes from "./routes/notifications.js";
+import messageRoutes from "./routes/messages.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -27,6 +29,8 @@ app.use("/api/auth", authRoutes);
 app.use("/api/items", itemRoutes);
 app.use("/api/claims", claimRoutes);
 app.use("/api/admin", adminRoutes);
+app.use("/api/notifications", notificationRoutes);
+app.use("/api/messages", messageRoutes);
 
 // Serve the built React app if it exists.
 const distDir = path.join(__dirname, "..", "client", "dist");

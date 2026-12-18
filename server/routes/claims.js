@@ -4,6 +4,7 @@ import Item from "../models/Item.js";
 import Claim from "../models/Claim.js";
 import { requireAuth, requireAdmin } from "../middleware/auth.js";
 import { uploadPhoto } from "../middleware/upload.js";
+import { notify } from "../utils/notify.js";
 
 const router = express.Router();
 
@@ -43,6 +44,12 @@ router.post("/", requireAuth, uploadPhoto.single("proofPhoto"), async (req, res)
       proofPhoto: req.file ? `/uploads/${req.file.filename}` : "",
     });
 
+    await notify(
+      item.reporter,
+      `${req.user.name} sent a claim for "${item.title}". Check the proof.`,
+      `/items/${item._id}`
+    );
+
     res.status(201).json({ claim });
   } catch (err) {
     if (err?.code === 11000) {
@@ -57,7 +64,11 @@ router.post("/", requireAuth, uploadPhoto.single("proofPhoto"), async (req, res)
 router.get("/mine", requireAuth, async (req, res) => {
   try {
     const claims = await Claim.find({ claimant: req.user._id })
-      .populate("item", "title kind status photo category place date")
+      .populate({
+        path: "item",
+        select: "title kind status photo category place date reporter",
+        populate: { path: "reporter", select: "name" },
+      })
       .sort({ createdAt: -1 });
     res.json({ claims });
   } catch (err) {
@@ -103,12 +114,38 @@ router.patch("/:id", requireAuth, requireAdmin, async (req, res) => {
     claim.status = status;
     await claim.save();
 
+    const itemTitle = claim.item.title;
+    const itemLink = `/items/${claim.item._id}`;
+
     if (status === "approved") {
       await Item.findByIdAndUpdate(claim.item._id, { status: "claimed" });
-      // Reject all other pending claims for this item.
+      // Reject all other pending claims for this item and tell them.
+      const others = await Claim.find({
+        item: claim.item._id,
+        _id: { $ne: claim._id },
+        status: "pending",
+      });
       await Claim.updateMany(
         { item: claim.item._id, _id: { $ne: claim._id }, status: "pending" },
         { status: "rejected" }
+      );
+      for (const other of others) {
+        await notify(
+          other.claimant,
+          `Your claim for "${itemTitle}" was not approved.`,
+          itemLink
+        );
+      }
+      await notify(
+        claim.claimant,
+        `Your claim for "${itemTitle}" was approved. The admin will tell you when to pick it up.`,
+        itemLink
+      );
+    } else {
+      await notify(
+        claim.claimant,
+        `Your claim for "${itemTitle}" was rejected.`,
+        itemLink
       );
     }
 

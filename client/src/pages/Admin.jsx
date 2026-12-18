@@ -3,8 +3,26 @@ import { Link } from "react-router-dom";
 import { api } from "../api.js";
 import { Badge, formatDate } from "../components/ItemCard.jsx";
 
+const TABS = [
+  ["pending", "⏳", "Pending"],
+  ["approved", "✅", "Approved"],
+  ["rejected", "🚫", "Rejected"],
+  ["all", "📋", "All claims"],
+];
+
+const OVERVIEW = [
+  ["totalItems", "📦", "Total items"],
+  ["open", "🟢", "Open items"],
+  ["claimed", "🤝", "Claimed"],
+  ["returned", "✅", "Returned"],
+  ["lost", "🔎", "Lost reports"],
+  ["found", "🎁", "Found reports"],
+];
+
 export default function Admin() {
   const [claims, setClaims] = useState([]);
+  const [stats, setStats] = useState({ pending: 0, approved: 0, rejected: 0, total: 0 });
+  const [overview, setOverview] = useState(null);
   const [filter, setFilter] = useState("pending");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -17,6 +35,23 @@ export default function Admin() {
       .then((data) => setClaims(data.claims))
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
+
+    api("/claims")
+      .then((data) => {
+        const list = data.claims || [];
+        const count = (s) => list.filter((c) => c.status === s).length;
+        setStats({
+          pending: count("pending"),
+          approved: count("approved"),
+          rejected: count("rejected"),
+          total: list.length,
+        });
+      })
+      .catch(() => {});
+
+    api("/admin/stats")
+      .then((data) => setOverview(data.stats))
+      .catch(() => {});
   }, [filter]);
 
   useEffect(load, [load]);
@@ -44,53 +79,81 @@ export default function Admin() {
   }
 
   return (
-    <div>
-      <h1>Admin</h1>
-      <p className="muted">Check claim proofs. Approve the real owner. Then mark the item as returned at pickup.</p>
+    <div className="admin-page">
+      <div className="admin-head">
+        <span className="eyebrow">Admin control</span>
+        <h1>Admin dashboard</h1>
+        <p className="muted">
+          Check claim proofs. Approve the real owner. Then mark the item as returned at pickup.
+        </p>
+      </div>
 
-      <div className="chips">
-        {[
-          ["pending", "Pending"],
-          ["approved", "Approved"],
-          ["rejected", "Rejected"],
-          ["all", "All"],
-        ].map(([value, label]) => (
+      {overview && (
+        <>
+          <h2 className="sub-head">Overview</h2>
+          <div className="overview-grid">
+            {OVERVIEW.map(([key, icon, label]) => (
+              <div className="overview-card" key={key}>
+                <span className="ov-icon" aria-hidden="true">
+                  {icon}
+                </span>
+                <span className="ov-num">{overview[key] ?? 0}</span>
+                <span className="ov-label">{label}</span>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
+      <h2 className="sub-head">Claims</h2>
+      <div className="stat-grid">
+        {TABS.map(([value, icon, label]) => (
           <button
             key={value}
-            className={`chip ${filter === value ? "active" : ""}`}
+            type="button"
+            className={`stat-card stat-${value} ${filter === value ? "active" : ""}`}
             onClick={() => setFilter(value)}
+            aria-pressed={filter === value}
           >
-            {label}
+            <span className="stat-icon" aria-hidden="true">
+              {icon}
+            </span>
+            <span className="stat-num">{value === "all" ? stats.total : stats[value]}</span>
+            <span className="stat-label">{label}</span>
           </button>
         ))}
       </div>
 
       {message && <p className="success">{message}</p>}
       {error && <p className="error">{error}</p>}
+
       {loading ? (
-        <p className="muted">Loading...</p>
+        <div className="page-loading" role="status">
+          <span className="loader" aria-hidden="true" />
+          <span className="muted">Loading claims...</span>
+        </div>
       ) : claims.length === 0 ? (
         <div className="empty">
-          <p>No claims here.</p>
+          <span className="empty-emoji" aria-hidden="true">
+            {filter === "pending" ? "🎉" : "📭"}
+          </span>
+          <p>{filter === "pending" ? "All clear. No claims waiting." : "No claims here."}</p>
         </div>
       ) : (
         <div className="claim-list">
           {claims.map((c) => (
-            <div className="panel claim" key={c._id}>
+            <article className="panel claim claim-card" key={c._id}>
               <div className="claim-head">
-                <strong>
-                  {c.item ? (
-                    <Link to={`/items/${c.item._id}`}>{c.item.title}</Link>
-                  ) : (
-                    "Item removed"
-                  )}
+                <strong className="claim-title">
+                  {c.item ? <Link to={`/items/${c.item._id}`}>{c.item.title}</Link> : "Item removed"}
                 </strong>
                 <Badge type={c.status}>{c.status}</Badge>
               </div>
-              <p className="muted small">
-                Claimed by {c.claimant?.name} ({c.claimant?.email}) on {formatDate(c.createdAt)}
+              <p className="muted small claim-meta">
+                Claimed by <strong>{c.claimant?.name}</strong> ({c.claimant?.email}) on{" "}
+                {formatDate(c.createdAt)}
               </p>
-              <p>{c.proofText}</p>
+              <p className="claim-proof">{c.proofText}</p>
               {c.proofPhoto && (
                 <a href={c.proofPhoto} target="_blank" rel="noreferrer">
                   <img className="proof-photo" src={c.proofPhoto} alt="Proof" />
@@ -100,23 +163,23 @@ export default function Admin() {
                 {c.status === "pending" && (
                   <>
                     <button className="btn btn-small" onClick={() => decide(c._id, "approved")}>
-                      Approve
+                      ✓ Approve
                     </button>
                     <button
                       className="btn btn-small btn-danger"
                       onClick={() => decide(c._id, "rejected")}
                     >
-                      Reject
+                      ✕ Reject
                     </button>
                   </>
                 )}
                 {c.status === "approved" && c.item?.status === "claimed" && (
                   <button className="btn btn-small btn-outline" onClick={() => markReturned(c.item._id)}>
-                    Mark as returned
+                    📦 Mark as returned
                   </button>
                 )}
               </div>
-            </div>
+            </article>
           ))}
         </div>
       )}

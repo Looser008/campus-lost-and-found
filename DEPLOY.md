@@ -19,7 +19,7 @@ For a free online setup, use **MongoDB Atlas** (database) and **Render** (web se
 2. Click **New > Web Service** and pick the repo `Looser008/campus-lost-and-found` (or **New > Blueprint**, Render reads `render.yaml`).
 3. Use these settings:
    - Runtime: Node
-   - Build command: `npm install --prefix server && npm install --prefix client && npm run build --prefix client`
+   - Build command: `npm install --prefix server --include=dev && npm install --prefix client --include=dev && npm run build --prefix client`
    - Start command: `node server/index.js`
    - Instance type: Free
 4. Add environment variables:
